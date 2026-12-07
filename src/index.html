@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Garden Weather</title>
+  <link rel="stylesheet" href="style.css" />
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <div class="shell" id="shell">
+    <!-- Compact bar -->
+    <div id="mini" class="mini" data-tauri-drag-region>
+      <div class="mini-l1" data-tauri-drag-region>
+        <span id="miniIcon" data-tauri-drag-region>·</span>
+        <b id="miniTemp" data-tauri-drag-region>--°</b>
+        <span id="miniHiLo" class="muted" data-tauri-drag-region></span>
+        <span id="miniRain" class="rainc" data-tauri-drag-region></span>
+        <span id="miniAlert" class="alert-dot hidden" title=""></span>
+      </div>
+      <div class="mini-l2 muted" id="miniL2" data-tauri-drag-region></div>
+      <button id="btnExpand" class="mini-btn" title="Expand">⤢</button>
+    </div>
+
+    <header class="titlebar" data-tauri-drag-region>
+      <div class="place" data-tauri-drag-region>
+        <span id="placeName" data-tauri-drag-region>—</span>
+        <span id="updated" class="muted small" data-tauri-drag-region></span>
+      </div>
+      <div class="actions">
+        <button id="btnRefresh" title="Refresh">↻</button>
+        <button id="btnCompact" title="Compact mode">⊟</button>
+        <button id="btnSettings" title="Settings">⚙</button>
+        <button id="btnHide" title="Hide to tray">–</button>
+      </div>
+    </header>
+
+    <main id="content">
+      <section id="settings" class="card hidden">
+        <h2>Settings</h2>
+        <label>Search place
+          <div class="row">
+            <input id="setSearch" placeholder="e.g. Woodacre" />
+            <button id="setSearchBtn">Find</button>
+          </div>
+        </label>
+        <div id="searchResults" class="small"></div>
+        <div class="grid2">
+          <label>Name <input id="setName" /></label>
+          <label>Units
+            <select id="setUnits"><option value="imperial">°F / in / mph / ft</option><option value="metric">°C / mm / km/h / m</option></select>
+          </label>
+          <label>Latitude <input id="setLat" type="number" step="0.0001" /></label>
+          <label>Longitude <input id="setLon" type="number" step="0.0001" /></label>
+        </div>
+        <h2 style="margin-top:6px">Coast</h2>
+        <div class="grid2">
+          <label>Tide station (NOAA) <input id="setTide" placeholder="9415020" /></label>
+          <label>Buoy (NDBC) <input id="setBuoy" placeholder="46026" /></label>
+          <label>Coast lat <input id="setCLat" type="number" step="0.001" /></label>
+          <label>Coast lon <input id="setCLon" type="number" step="0.001" /></label>
+        </div>
+        <div id="settingsExtra"></div>
+        <div class="row end"><button id="setSave" class="primary">Save</button></div>
+        <p class="muted small">Defaults: Point Reyes tide station 9415020 and SF buoy 46026. The coast point (Bolinas) is used for marine-layer and fog modeling. Tray icon: right-click for “Keep on top” and “Start with Windows”.</p>
+      </section>
+
+      <div id="updateBanner" class="card update hidden"></div>
+      <div id="error" class="card error hidden"></div>
+
+      <section class="card now">
+        <div class="now-main">
+          <div class="now-icon" id="nowIcon">·</div>
+          <div>
+            <div class="now-temp" id="nowTemp">--°</div>
+            <div class="muted" id="nowDesc">Loading…</div>
+          </div>
+          <div class="now-hilo" id="nowHiLo"></div>
+        </div>
+        <div class="stats" id="nowStats"></div>
+        <div id="stationLine" class="small station-line"></div>
+        <div class="stats hidden" id="stationStats"></div>
+      </section>
+
+      <div id="alerts"></div>
+
+      <details class="card section" data-key="forecast" open>
+        <summary><h2>Forecast</h2><span class="sum-note" id="sumForecast"></span></summary>
+        <div class="sub">Next 24 hours</div>
+        <div id="hourly" class="hourly"></div>
+        <div class="sub">7 days</div>
+        <div id="daily"></div>
+      </details>
+
+      <details class="card section garden" data-key="garden" open>
+        <summary><h2>🌿 Garden — <span id="gardenMonth"></span></h2><span class="sum-note" id="sumGarden"></span></summary>
+        <div id="gardenTips"></div>
+        <div class="sub">Rain vs. ET₀ · past &amp; next 7 days</div>
+        <div id="waterChart" class="hourly"></div>
+        <div class="sub">Season rain vs. normal</div>
+        <div id="seasonRainChart" class="hourly"></div>
+        <div class="water" id="water"></div>
+        <div class="sub">Irrigation this week</div>
+        <div id="zones"></div>
+        <div class="sub" id="seasonSub">Season stats</div>
+        <div id="chillChart" class="hourly"></div>
+        <div class="water" id="seasonStats"></div>
+        <div id="lowsChart" class="hourly"></div>
+        <details id="seasonDetails" class="inner" data-key="gardenCal" open>
+          <summary id="gardenTheme"></summary>
+          <ul id="gardenTasks"></ul>
+          <p class="small"><b>Bees:</b> <span id="gardenBees"></span></p>
+          <p class="small"><b>Native bloom:</b> <span id="gardenBloom"></span></p>
+        </details>
+      </details>
+
+      <details class="card section orchard" data-key="orchard" open>
+        <summary><h2>🍑 Orchard</h2><span class="sum-note" id="sumOrchard"></span></summary>
+        <div id="orchard"></div>
+      </details>
+
+      <details class="card section ocean" data-key="ocean" open>
+        <summary><h2>🌊 Ocean &amp; coast</h2><span class="sum-note" id="sumOcean"></span></summary>
+        <div id="oceanErr" class="small muted hidden"></div>
+        <div class="sub">Tides <span class="muted" id="tideStation"></span></div>
+        <div id="tideChart" class="hourly"></div>
+        <div id="tideList" class="tide-list"></div>
+        <div class="sub">Surf &amp; swell</div>
+        <div class="stats" id="buoyStats"></div>
+        <div id="swellDays" class="hourly"></div>
+        <div class="sub">Marine layer &amp; fog</div>
+        <div id="fogStrip" class="hourly"></div>
+        <div id="profile" class="hourly"></div>
+        <div class="stats" id="layerStats"></div>
+        <details class="inner" id="satDetails" data-key="sat"><summary>Satellite: fog &amp; clouds</summary><div id="sat"></div></details>
+        <details class="inner" data-key="afdMarine"><summary>Forecaster's marine-layer notes</summary><div id="afdMarine" class="afd quote"></div></details>
+      </details>
+
+      <details class="card section creek" data-key="creek">
+        <summary><h2>🐟 Creek &amp; coho</h2><span class="sum-note" id="sumCreek"></span></summary>
+        <div id="creek"></div>
+      </details>
+
+      <details class="card section fire" data-key="fire">
+        <summary><h2>🔥 Fire &amp; air</h2><span class="sum-note" id="sumFire"></span></summary>
+        <div id="fire"></div>
+      </details>
+
+      <details class="card section forage" data-key="forage">
+        <summary><h2>🍄 Foraging &amp; seasons</h2><span class="sum-note" id="sumForage"></span></summary>
+        <div id="forageTips"></div>
+        <div id="forageNow"></div>
+        <div class="sub">Coming up</div>
+        <div id="forageSoon"></div>
+        <p class="small muted" id="forageRules"></p>
+      </details>
+
+      <details class="card section" data-key="afd">
+        <summary><h2>Forecaster's discussion</h2><span class="sum-note" id="afdMeta"></span></summary>
+        <div id="afdSummary" class="afd"></div>
+        <details class="inner" data-key="afdFull">
+          <summary>Full discussion</summary>
+          <div id="afdFull" class="afd"></div>
+        </details>
+      </details>
+
+      <section class="card sky" id="sky"></section>
+    </main>
+  </div>
+</body>
+</html>

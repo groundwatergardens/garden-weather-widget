@@ -1,0 +1,7 @@
+node_modules/
+src-tauri/target/
+src-tauri/gen/
+tools/
+build-log.txt
+*.key
+package-lock.json
