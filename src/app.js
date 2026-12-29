@@ -483,6 +483,12 @@ function renderOcean(o, { imperial, d, nws, mini }) {
 }
 
 /* ---------------- Foraging ---------------- */
+function forageItemHTML(f, s, month) {
+  const badges = `${s.closed ? '<span class="badge closed">closed</span>' : ""}${s.peak && !f.warn ? '<span class="badge peak">peak</span>' : ""}${s.ending ? '<span class="badge ending">last month</span>' : ""}${s.startsIn ? `<span class="badge soon">${s.startsIn === 1 ? "next month" : "in 2 mo"}</span>` : ""}${f.tide ? '<span class="badge soon" title="best on minus tides">tide</span>' : ""}`;
+  return `<details class="fitem ${f.warn ? "warn" : ""}"><summary><span class="n">${esc(f.name)}${badges}</span>${f.closed ? "" : ribbon(f, month)}</summary>
+    <div class="d">${esc(f.note)}</div>${f.look ? `<div class="d look">⚠ ${esc(f.look)}</div>` : ""}</details>`;
+}
+
 function renderForage({ month, rain14In, rainNext7In, soilF, minusTides }) {
   const tips = forageTips({ month, rain14In, rainNext7In, soilF, minusTides });
   $("forageTips").innerHTML = tips.map(tipHTML).join("");
@@ -497,19 +503,65 @@ function renderForage({ month, rain14In, rainNext7In, soilF, minusTides }) {
     if (!topPeak && peaks.length) topPeak = `${icon} ${peaks[0].f.name}`;
     const key = `f_${cat}`;
     const open = key in openState ? openState[key] : cat === "mushroom";
+    // warnings first, then peaking, then the rest
+    items.sort((a, b) => (b.f.warn ? 2 : 0) + (b.s.peak ? 1 : 0) - ((a.f.warn ? 2 : 0) + (a.s.peak ? 1 : 0)));
     return `<details class="fcat" data-key="${key}" ${open ? "open" : ""}><summary>${icon} ${label} <span class="muted">· ${live.filter(({ f }) => !f.warn).length} in season${peaks.length ? `, ${peaks.length} peaking` : ""}</span></summary>
-      ${items.map(({ f, s }) => `<div class="fitem ${f.warn ? "warn" : ""}">${f.closed ? "" : ribbon(f, month)}<div class="n">${esc(f.name)}${s.closed ? '<span class="badge closed">closed</span>' : ""}${s.peak && !f.warn ? '<span class="badge peak">peak</span>' : ""}${s.ending ? '<span class="badge ending">last month</span>' : ""}</div><div class="d">${esc(f.note)}</div></div>`).join("")}
+      ${items.map(({ f, s }) => forageItemHTML(f, s, month)).join("")}
     </details>`;
   }).join("");
-  const soon = FORAGE.map((f) => ({ f, s: forageStatus(f, month) })).filter(({ s }) => s.startsIn);
+  const soon = FORAGE.map((f) => ({ f, s: forageStatus(f, month) })).filter(({ s, f }) => s.startsIn && !f.warn);
   $("forageSoon").innerHTML = soon.length ? `<div class="soon-list">${soon.sort((a, b) => a.s.startsIn - b.s.startsIn).map(({ f, s }) =>
     `<span class="chip" title="${esc(f.note)}">${CATS[f.cat][0]} ${esc(f.name)} <span class="muted">${s.startsIn === 1 ? "next month" : "in 2 mo"}</span></span>`).join("")}</div>` : `<span class="muted small">Nothing new in the next two months.</span>`;
+  renderCatalog(month);
   $("forageRules").textContent = FORAGE_RULES + " Dates are approximate and regulations change. Check CDFW and CDPH.";
   $("sumForage").textContent = `${nowCount} in season${topPeak ? ` · ${topPeak} peak` : ""}`;
   bindDetails($("forageNow"));
   return tips;
 }
 
+/** Full-year catalogue: filter by category / timing / text, sorted by season start. */
+function renderCatalog(month) {
+  const el = $("forageCatalog");
+  const st = store.get("gw.catFilter", { cat: "all", when: "all", q: "" });
+  const counts = Object.fromEntries(Object.keys(CATS).map((c) => [c, FORAGE.filter((f) => f.cat === c && !f.warn).length]));
+  const total = FORAGE.filter((f) => !f.warn).length;
+  const draw = () => {
+    const q = st.q.trim().toLowerCase();
+    const rows = FORAGE.map((f) => ({ f, s: forageStatus(f, month) }))
+      .filter(({ f }) => st.cat === "all" || f.cat === st.cat)
+      .filter(({ s }) => st.when === "all" || (st.when === "now" ? s.now : st.when === "soon" ? s.startsIn : true))
+      .filter(({ f }) => !q || `${f.name} ${f.note} ${f.look || ""}`.toLowerCase().includes(q));
+    // sort by months until the season starts (in-season first), then by name
+    const until = ({ f, s }) => s.closed ? 99 : s.now ? -1 : ((f.months[0] - month + 12) % 12);
+    rows.sort((a, b) => until(a) - until(b) || a.f.name.localeCompare(b.f.name));
+    const groups = st.cat === "all" ? Object.keys(CATS) : [st.cat];
+    $("catList").innerHTML = rows.length ? groups.map((c) => {
+      const g = rows.filter(({ f }) => f.cat === c);
+      if (!g.length) return "";
+      return `<div class="catgroup"><div class="sub">${CATS[c][0]} ${CATS[c][1]} <span class="muted">${g.length}</span></div>${g.map(({ f, s }) => forageItemHTML(f, s, month)).join("")}</div>`;
+    }).join("") : `<p class="muted small">Nothing matches.</p>`;
+  };
+  el.innerHTML = `
+    <div class="catbar">
+      <button data-c="all">All <span class="muted">${total}</span></button>
+      ${Object.entries(CATS).map(([c, [ic, label]]) => `<button data-c="${c}" title="${esc(label)}">${ic} <span class="muted">${counts[c]}</span></button>`).join("")}
+    </div>
+    <div class="row" style="margin:6px 0">
+      <input id="catQ" placeholder="Search: oak, minus tide, jam…" value="${esc(st.q)}" />
+      <select id="catWhen"><option value="all">All year</option><option value="now">In season now</option><option value="soon">Next 2 months</option></select>
+    </div>
+    ${monthHeader(month)}
+    <div id="catList"></div>`;
+  const sync = () => {
+    el.querySelectorAll(".catbar button").forEach((b) => b.classList.toggle("primary", b.dataset.c === st.cat));
+    store.set("gw.catFilter", st); draw();
+  };
+  el.querySelectorAll(".catbar button").forEach((b) => (b.onclick = () => { st.cat = b.dataset.c; sync(); }));
+  $("catWhen").value = st.when;
+  $("catWhen").onchange = (e) => { st.when = e.target.value; sync(); };
+  $("catQ").oninput = (e) => { st.q = e.target.value; store.set("gw.catFilter", st); draw(); };
+  sync();
+}
 
 /* ---------------- small charts ---------------- */
 const MONTHS = "JFMAMJJASOND";

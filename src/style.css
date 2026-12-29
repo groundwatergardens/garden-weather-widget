@@ -220,3 +220,20 @@ textarea { background: rgba(0,0,0,0.3); color: var(--text); border: 1px solid va
 .sat-msg { padding: 30px 10px; text-align: center; }
 
 #settings button { border: 1px solid var(--line); }
+
+/* ---------- v0.4 catalogue ---------- */
+details.fitem { display: block; padding: 0; }
+details.fitem > summary { list-style: none; display: grid; grid-template-columns: 1fr 96px; column-gap: 8px; align-items: start; cursor: pointer; padding: 4px 0; }
+details.fitem > summary::-webkit-details-marker { display: none; }
+details.fitem > summary .n { grid-column: 1; grid-row: 1; font-weight: 600; font-size: 12.5px; }
+details.fitem > summary .ribbon { grid-column: 2; grid-row: 1; margin-top: 3px; }
+details.fitem .d { padding: 0 0 5px; }
+details.fitem .look { color: var(--watch); }
+details.fitem[open] > summary .n { color: var(--accent); }
+details.fitem.warn[open] > summary .n, details.fitem.warn > summary .n { color: var(--warn); }
+.catbar { display: flex; flex-wrap: wrap; gap: 4px; }
+.catbar button { border: 1px solid var(--line); font-size: 12px; padding: 2px 8px; }
+.catbar button.primary .muted { color: #333; }
+#catWhen { width: auto; }
+.catgroup { margin-top: 4px; }
+details.fitem > summary { color: var(--text); margin: 0; }
